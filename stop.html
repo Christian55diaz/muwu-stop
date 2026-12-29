@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Stop emails · Muwu Studio</title>
+<style>
+  :root { color-scheme: light dark; font: 115%/1.5 system-ui, sans-serif; }
+  body { margin: 0; min-height: 100vh; min-height: 100svh; display: grid; place-items: center; }
+  main { padding: 1.5rem; max-width: 24rem; text-align: center; }
+  button { font: inherit; font-weight: 600; padding: .7rem 1.6rem; background: #12614f;
+    color: white; border: 0; border-radius: .6rem; cursor: pointer; }
+  button:focus-visible { outline: .18rem solid CanvasText; outline-offset: .25rem; }
+  button:disabled { opacity: .7; cursor: wait; }
+  @media (prefers-color-scheme: dark) { button { background: #99e6ca; color: #103329; } }
+</style>
+</head>
+<body>
+<main>
+  <p aria-live="polite">To stop emails, reply to the email with the word stop.</p>
+  <button type="button" hidden>Stop emails</button>
+</main>
+<script>
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxQ8jP_1Evwj6K3MGA6ATQ42pvjqPi3-TLiGnWEHL-C-sxDmixuNNSeL4YMnNcg9k4Bqw/exec'; // The Muwu Sender web app (Apps Script)
+const result = document.querySelector('p');
+const button = document.querySelector('button');
+const keys = new URLSearchParams(location.search).getAll('k');
+if (keys.length) history.replaceState(null, '', location.pathname);
+const token = keys.length === 1 && /^[a-f0-9]{32}$/.test(keys[0]) ? keys[0] : '';
+const fallback = 'reply to the email with the word stop.';
+if (!token) {
+  result.textContent = 'This link is incomplete — please ' + fallback;
+} else if (!ENDPOINT) {
+  result.textContent = 'This page is unavailable — please ' + fallback;
+} else {
+  result.textContent = 'You can stop emails from Muwu Studio here.';
+  button.hidden = false;
+}
+button.onclick = async () => {
+  if (!token || !ENDPOINT || button.hidden || button.disabled) return;
+  button.disabled = true;
+  result.textContent = 'Saving…';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const response = await fetch(ENDPOINT, {
+      method: 'POST', body: new URLSearchParams({optout: token}),
+      credentials: 'omit', signal: controller.signal
+    });
+    if (!response.ok || (await response.text()).trim() !== 'ok') throw Error();
+    result.textContent = 'Your request to stop emails is complete.';
+    button.hidden = true;
+  } catch {
+    result.textContent = 'We couldn’t confirm your request — try again or ' + fallback;
+    button.textContent = 'Try again';
+    button.disabled = false;
+    button.focus();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+</script>
+</body>
+</html>
